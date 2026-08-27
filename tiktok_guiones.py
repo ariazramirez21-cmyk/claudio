@@ -38,6 +38,7 @@ Códigos de salida
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import json
 import random
 import re
@@ -513,6 +514,284 @@ def scrape(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+# --------------------------------------------------------------------------- #
+# Salida HTML
+# --------------------------------------------------------------------------- #
+
+HTML_TEMPLATE = """<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITULO__</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1a1c1f; --muted: #667085;
+    --border: #e3e6ea; --accent: #3b5bdb; --accent-soft: #eef2ff;
+    --warn-bg: #fff7e6; --warn-text: #8a5a00; --warn-border: #ffe0a3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --card: #1c1f24; --text: #e8eaed; --muted: #9aa3af;
+      --border: #2b2f36; --accent: #8ea3ff; --accent-soft: #22273a;
+      --warn-bg: #2e2415; --warn-text: #ffc978; --warn-border: #4a3a1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  header .sub { color: var(--muted); font-size: .9rem; margin-bottom: 20px; }
+  header .sub a { color: var(--accent); }
+
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; min-width: 110px;
+  }
+  .stat b { display: block; font-size: 1.35rem; line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
+  #buscar {
+    flex: 1 1 240px; padding: 10px 14px; border-radius: 10px; font-size: .95rem;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  button {
+    padding: 10px 14px; border-radius: 10px; cursor: pointer; font-size: .9rem;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+
+  .aviso {
+    background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 22px; font-size: .9rem;
+  }
+  .aviso ul { margin: 6px 0 0; padding-left: 20px; }
+
+  article {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 22px; margin-bottom: 16px;
+  }
+  article.sin-guion { opacity: .72; }
+  .cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .num {
+    background: var(--accent-soft); color: var(--accent); font-weight: 700;
+    border-radius: 7px; padding: 2px 9px; font-size: .82rem;
+  }
+  .fecha { color: var(--muted); font-size: .85rem; }
+  .badge {
+    margin-left: auto; font-size: .72rem; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 20px; padding: 2px 10px;
+  }
+  .caption { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  .guion { white-space: pre-wrap; margin: 0 0 14px; }
+  .vacio { color: var(--muted); font-style: italic; margin: 0 0 14px; }
+  .pie { display: flex; gap: 14px; align-items: center; font-size: .82rem; flex-wrap: wrap; }
+  .pie a { color: var(--accent); }
+  .pie .palabras { color: var(--muted); margin-left: auto; }
+  .oculto { display: none; }
+
+  @media print {
+    body { background: #fff; }
+    .toolbar, .pie button { display: none; }
+    article { break-inside: avoid; border-color: #ccc; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>__TITULO__</h1>
+    <div class="sub">
+      <a href="__PERFIL_URL__" target="_blank" rel="noopener">__PERFIL_URL__</a>
+      &middot; extraído el __FECHA__
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>__N_VIDEOS__</b><span>videos</span></div>
+    <div class="stat"><b>__N_CON__</b><span>con guión</span></div>
+    <div class="stat"><b>__N_SIN__</b><span>sin guión</span></div>
+    <div class="stat"><b>__N_PALABRAS__</b><span>palabras</span></div>
+  </div>
+
+  __AVISOS__
+
+  <div class="toolbar">
+    <input id="buscar" type="search" placeholder="Buscar en los guiones..." autocomplete="off">
+    <button id="copiar-todo">Copiar todos los guiones</button>
+    <button onclick="window.print()">Imprimir / PDF</button>
+  </div>
+
+  <main id="lista">
+__TARJETAS__
+  </main>
+  <p id="sin-resultados" class="vacio oculto">Ningún guión coincide con la búsqueda.</p>
+</div>
+
+<script>
+  // Filtro en vivo: oculta las tarjetas que no contienen el texto buscado.
+  const buscador = document.getElementById('buscar');
+  const tarjetas = Array.from(document.querySelectorAll('article'));
+  const avisoVacio = document.getElementById('sin-resultados');
+
+  buscador.addEventListener('input', () => {
+    const q = buscador.value.trim().toLowerCase();
+    let visibles = 0;
+    tarjetas.forEach(t => {
+      const coincide = !q || t.innerText.toLowerCase().includes(q);
+      t.classList.toggle('oculto', !coincide);
+      if (coincide) visibles++;
+    });
+    avisoVacio.classList.toggle('oculto', visibles > 0);
+  });
+
+  // Copia el texto de un guión concreto al portapapeles.
+  async function copiar(boton, texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      const original = boton.textContent;
+      boton.textContent = 'Copiado';
+      setTimeout(() => { boton.textContent = original; }, 1500);
+    } catch (e) {
+      boton.textContent = 'No se pudo copiar';
+    }
+  }
+
+  document.querySelectorAll('button[data-copiar]').forEach(boton => {
+    boton.addEventListener('click', () => {
+      const guion = boton.closest('article').querySelector('.guion');
+      copiar(boton, guion ? guion.innerText : '');
+    });
+  });
+
+  document.getElementById('copiar-todo').addEventListener('click', (ev) => {
+    const todo = Array.from(document.querySelectorAll('article:not(.oculto)'))
+      .map(t => {
+        const g = t.querySelector('.guion');
+        if (!g) return null;
+        const cab = t.querySelector('.num').textContent + ' ' + t.querySelector('.fecha').textContent;
+        return cab + String.fromCharCode(10) + g.innerText;
+      })
+      .filter(Boolean)
+      .join(String.fromCharCode(10, 10) + '---' + String.fromCharCode(10, 10));
+    copiar(ev.currentTarget, todo);
+  });
+</script>
+</body>
+</html>
+"""
+
+# Etiquetas legibles para el motivo por el que un video no tiene guión.
+ORIGEN_LEGIBLE = {
+    "subtitulos_automaticos": "subtítulos automáticos",
+    "subtitulos_del_creador": "subtítulos del creador",
+    "video_sin_subtitulos": "el video no tiene subtítulos",
+    "subtitulos_vacios": "subtítulos vacíos",
+    "sin_datos_en_pagina": "la página no expuso los datos",
+    "no_disponible": "no disponible",
+}
+
+
+def _fecha_legible(iso: str | None) -> str:
+    """Convierte una fecha ISO a 'DD/MM/AAAA'. Devuelve texto neutro si falta."""
+    if not iso:
+        return "fecha desconocida"
+    try:
+        return datetime.fromisoformat(iso).strftime("%d/%m/%Y")
+    except ValueError:
+        return iso
+
+
+def render_html(data: dict[str, Any]) -> str:
+    """
+    Construye una página HTML autocontenida con los guiones extraídos.
+
+    Sin dependencias externas: todo el CSS y el JS van embebidos, así que el
+    archivo se puede abrir, enviar o archivar tal cual. Los videos sin guión
+    se muestran igualmente, indicando el motivo, para que la lista refleje lo
+    que realmente hay y no solo lo que salió bien.
+    """
+    videos = data.get("videos", [])
+    con_guion = [v for v in videos if v.get("guion")]
+
+    tarjetas: list[str] = []
+    for index, video in enumerate(videos, start=1):
+        origen = video.get("guion_origen") or "no_disponible"
+        etiqueta = ORIGEN_LEGIBLE.get(origen, origen)
+        caption = html_lib.escape(video.get("caption") or "")
+        url = html_lib.escape(video.get("url") or "#")
+
+        if video.get("guion"):
+            cuerpo = f'<p class="guion">{html_lib.escape(video["guion"])}</p>'
+            clase = ""
+            pie_extra = (
+                f'<button data-copiar>Copiar guión</button>'
+                f'<span class="palabras">{video.get("palabras", 0)} palabras</span>'
+            )
+        else:
+            cuerpo = f'<p class="vacio">Sin guión disponible &mdash; {html_lib.escape(etiqueta)}.</p>'
+            clase = " sin-guion"
+            pie_extra = ""
+
+        tarjetas.append(
+            f"""    <article class="tarjeta{clase}">
+      <div class="cab">
+        <span class="num">#{index}</span>
+        <span class="fecha">{html_lib.escape(_fecha_legible(video.get("published_at")))}</span>
+        <span class="badge">{html_lib.escape(etiqueta)}</span>
+      </div>
+      {f'<p class="caption">{caption}</p>' if caption else ''}
+      {cuerpo}
+      <div class="pie">
+        <a href="{url}" target="_blank" rel="noopener">Ver en TikTok</a>
+        {pie_extra}
+      </div>
+    </article>"""
+        )
+
+    # Las notas del scraper (videos fijados apartados, menos videos de los
+    # pedidos, etc.) se muestran arriba para que el contexto no se pierda.
+    notas = data.get("notes") or []
+    if notas:
+        items = "".join(f"<li>{html_lib.escape(n)}</li>" for n in notas)
+        avisos = f'<div class="aviso"><strong>Notas de la extracción</strong><ul>{items}</ul></div>'
+    else:
+        avisos = ""
+
+    perfil_url = data.get("profile_url") or ""
+    titulo = f"Guiones de {perfil_url.rstrip('/').split('/')[-1] or 'TikTok'}"
+
+    reemplazos = {
+        "__TITULO__": html_lib.escape(titulo),
+        "__PERFIL_URL__": html_lib.escape(perfil_url),
+        "__FECHA__": html_lib.escape(_fecha_legible(data.get("scraped_at"))),
+        "__N_VIDEOS__": str(len(videos)),
+        "__N_CON__": str(len(con_guion)),
+        "__N_SIN__": str(len(videos) - len(con_guion)),
+        "__N_PALABRAS__": str(sum(v.get("palabras", 0) for v in con_guion)),
+        "__AVISOS__": avisos,
+        "__TARJETAS__": "\n".join(tarjetas) if tarjetas else
+                        '    <p class="vacio">No se extrajo ningún video.</p>',
+    }
+
+    salida = HTML_TEMPLATE
+    for marca, valor in reemplazos.items():
+        salida = salida.replace(marca, valor)
+    return salida
+
+
+def save_html(data: dict[str, Any], path: Path) -> None:
+    """Escribe la página HTML autocontenida."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_html(data), encoding="utf-8")
+    print(f"HTML generado en: {path.resolve()}")
+
+
 def save_txt_files(data: dict[str, Any], directory: Path) -> int:
     """Guarda un .txt por video con guión. Devuelve cuántos archivos escribió."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -539,6 +818,36 @@ def save_json(data: dict[str, Any], path: Path) -> None:
     print(f"\nResultados guardados en: {path.resolve()}")
 
 
+def write_outputs(data: dict[str, Any], args: argparse.Namespace) -> None:
+    """Escribe todas las salidas solicitadas: JSON siempre, HTML y TXT si procede."""
+    save_json(data, Path(args.out))
+
+    if args.html:
+        save_html(data, Path(args.html))
+
+    if args.txt_dir:
+        written = save_txt_files(data, Path(args.txt_dir))
+        print(f"{written} archivo(s) .txt escritos en: {Path(args.txt_dir).resolve()}")
+
+
+def print_summary(data: dict[str, Any]) -> None:
+    """Imprime un resumen legible de lo obtenido."""
+    videos = data.get("videos", [])
+    con_guion = [v for v in videos if v.get("guion")]
+
+    print("\n--- Resumen -------------------------------------------------------")
+    print(f"Videos procesados : {len(videos)}")
+    print(f"Con guión         : {len(con_guion)}")
+    print(f"Sin guión         : {len(videos) - len(con_guion)}")
+    if con_guion:
+        print(f"Palabras totales  : {sum(v.get('palabras', 0) for v in con_guion)}")
+    for video in videos:
+        estado = (f"{video.get('palabras', 0)} palabras" if video.get("guion")
+                  else video.get("guion_origen", "?"))
+        print(f"  · {video.get('video_id')}: {estado}")
+    print("-------------------------------------------------------------------")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Extrae los guiones (transcripciones) de los últimos videos de un perfil de TikTok.",
@@ -548,6 +857,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="Cuántos videos recientes procesar.")
     parser.add_argument("--out", default=DEFAULT_OUTPUT, help="Archivo JSON de salida.")
     parser.add_argument("--txt-dir", default=None, metavar="DIR", help="Guarda además un .txt por guión.")
+    parser.add_argument("--html", default="guiones.html", metavar="ARCHIVO",
+                        help="Página HTML autocontenida con los guiones ('' para no generarla).")
+    parser.add_argument("--from-json", default=None, metavar="ARCHIVO",
+                        help="Regenera las salidas desde un JSON ya extraído, sin volver a scrapear.")
     parser.add_argument("--delay", type=float, default=2.5, help="Segundos entre acciones (con variación).")
     parser.add_argument("--max-scrolls", type=int, default=10, help="Máximo de scrolls para reunir los videos.")
     parser.add_argument("--headless", action="store_true", help="Sin ventana (por defecto el navegador es visible).")
@@ -560,6 +873,20 @@ def main() -> int:
 
     print("=" * 68)
     print("Guiones de los últimos videos de un perfil de TikTok")
+
+    # Modo sin red: reconstruye HTML/TXT a partir de un JSON extraído antes.
+    if args.from_json:
+        print(f"Fuente : {args.from_json} (sin volver a scrapear)")
+        print("=" * 68)
+        try:
+            data = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"\nERROR: no se pudo leer el JSON de entrada: {exc}", file=sys.stderr)
+            return 3
+        write_outputs(data, args)
+        print_summary(data)
+        return 0
+
     print(f"Perfil : {args.url}")
     print(f"Videos : {args.limit}")
     print("=" * 68)
@@ -594,24 +921,8 @@ def main() -> int:
         print("\nInterrumpido por el usuario.", file=sys.stderr)
         return 3
 
-    save_json(data, Path(args.out))
-
-    if args.txt_dir:
-        written = save_txt_files(data, Path(args.txt_dir))
-        print(f"{written} archivo(s) .txt escritos en: {Path(args.txt_dir).resolve()}")
-
-    # Resumen legible.
-    con_guion = [v for v in data["videos"] if v["guion"]]
-    print("\n--- Resumen -------------------------------------------------------")
-    print(f"Videos procesados : {len(data['videos'])}")
-    print(f"Con guión         : {len(con_guion)}")
-    print(f"Sin guión         : {len(data['videos']) - len(con_guion)}")
-    if con_guion:
-        print(f"Palabras totales  : {sum(v['palabras'] for v in con_guion)}")
-    for video in data["videos"]:
-        estado = f"{video['palabras']} palabras" if video["guion"] else video["guion_origen"]
-        print(f"  · {video['video_id']}: {estado}")
-    print("-------------------------------------------------------------------")
+    write_outputs(data, args)
+    print_summary(data)
     return 0
 
 

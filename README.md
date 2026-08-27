@@ -26,10 +26,14 @@ playwright install chromium
 
 ```bash
 # Últimos 10 videos de @grupoinevita, navegador visible
+# Genera guiones.json + guiones.html
 python tiktok_guiones.py
 
 # Otro perfil, más videos, y un .txt por guión
 python tiktok_guiones.py --url https://www.tiktok.com/@otro --limit 15 --txt-dir guiones/
+
+# Regenerar el HTML desde un JSON ya extraído, sin volver a entrar en TikTok
+python tiktok_guiones.py --from-json guiones.json --html guiones.html
 
 # En un servidor sin pantalla
 python tiktok_guiones.py --headless
@@ -42,6 +46,8 @@ python tiktok_guiones.py --headless
 | `--url` | `https://www.tiktok.com/@grupoinevita` | Perfil a consultar |
 | `--limit` | `10` | Cuántos videos recientes procesar |
 | `--out` | `guiones.json` | Archivo JSON de salida |
+| `--html` | `guiones.html` | Página HTML autocontenida (`--html ''` para no generarla) |
+| `--from-json` | — | Regenera las salidas desde un JSON ya extraído, sin scrapear |
 | `--txt-dir` | — | Guarda además un `.txt` por guión |
 | `--delay` | `2.5` | Segundos entre acciones, con variación aleatoria |
 | `--max-scrolls` | `10` | Máximo de scrolls para reunir los videos |
@@ -56,7 +62,27 @@ no fijados, cuyo orden en la cuadrícula sí es cronológico inverso. Después
 ordena el resultado por la fecha real de publicación (`createTime`) de cada
 video, así que el JSON sale de más reciente a más antiguo.
 
-## Salida
+## Salida HTML
+
+Por defecto se genera `guiones.html`: una página autocontenida (todo el CSS y el
+JS van embebidos, sin dependencias externas) que puedes abrir, enviar o archivar
+tal cual. Incluye:
+
+- Una tarjeta por video con su número, fecha, caption y guión completo.
+- Buscador en vivo que filtra las tarjetas por su contenido.
+- Botón para copiar un guión suelto, y otro para copiar todos los visibles
+  (respeta el filtro activo, útil para exportar solo lo que buscabas).
+- Estilos de impresión para sacar un PDF limpio.
+- Tema claro y oscuro según la preferencia del sistema.
+
+Los videos **sin** guión también aparecen, atenuados y con el motivo, para que
+la lista refleje lo que realmente hay y no solo lo que salió bien. Las notas de
+la extracción (videos fijados apartados, etc.) se muestran arriba del todo.
+
+Si ya tienes el JSON, `--from-json` regenera el HTML sin volver a entrar en
+TikTok — cómodo para ajustar la presentación sin repetir peticiones al sitio.
+
+## Salida JSON
 
 ```json
 {

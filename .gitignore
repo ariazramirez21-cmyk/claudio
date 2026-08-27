@@ -3,5 +3,6 @@ __pycache__/
 .venv/
 venv/
 guiones.json
+guiones.html
 guiones/
 *.local.json
