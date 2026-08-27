@@ -2,5 +2,6 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-tiktok_profile.json
+guiones.json
+guiones/
 *.local.json

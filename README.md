@@ -1,8 +1,19 @@
-# Scraper de perfil público de TikTok (Playwright)
+# Guiones de los últimos videos de un perfil de TikTok
 
-Script en Python que abre un Chromium real con Playwright, carga un perfil de
-TikTok **como lo haría cualquier visitante sin iniciar sesión**, y extrae solo
-la información visible públicamente a un archivo JSON.
+Script en Python que abre un Chromium real con Playwright, entra en un perfil
+de TikTok **como lo haría cualquier visitante sin iniciar sesión**, y extrae el
+**guión (la transcripción de lo que se dice)** de sus últimos videos.
+
+## Qué se entiende aquí por "guión"
+
+El texto hablado del video, no la descripción. TikTok genera subtítulos
+automáticos (ASR) para buena parte de los videos y los publica como una pista
+WebVTT enlazada desde la propia página pública del video. El script localiza esa
+pista, la descarga y la convierte a texto corrido.
+
+**Si un video no tiene subtítulos disponibles, se reporta como tal.** Nunca se
+rellena con texto inventado: el campo `guion` queda en `null` y `guion_origen`
+explica el motivo. La descripción/caption sí se guarda siempre, como referencia.
 
 ## Instalación
 
@@ -14,15 +25,14 @@ playwright install chromium
 ## Uso
 
 ```bash
-# Perfil por defecto (@grupoinevita), navegador visible
-python tiktok_profile_scraper.py
+# Últimos 10 videos de @grupoinevita, navegador visible
+python tiktok_guiones.py
 
-# Otro perfil, más scroll, salida propia
-python tiktok_profile_scraper.py --url https://www.tiktok.com/@otro \
-    --scrolls 10 --delay 3 --out otro.json
+# Otro perfil, más videos, y un .txt por guión
+python tiktok_guiones.py --url https://www.tiktok.com/@otro --limit 15 --txt-dir guiones/
 
-# Además, abrir los 5 primeros videos para leer likes/comentarios/compartidos
-python tiktok_profile_scraper.py --video-details 5
+# En un servidor sin pantalla
+python tiktok_guiones.py --headless
 ```
 
 ### Opciones
@@ -30,66 +40,59 @@ python tiktok_profile_scraper.py --video-details 5
 | Opción | Por defecto | Descripción |
 |---|---|---|
 | `--url` | `https://www.tiktok.com/@grupoinevita` | Perfil a consultar |
-| `--out` | `tiktok_profile.json` | Archivo JSON de salida |
-| `--scrolls` | `6` | Máximo de scrolls para cargar más videos (`0` = sin scroll) |
+| `--limit` | `10` | Cuántos videos recientes procesar |
+| `--out` | `guiones.json` | Archivo JSON de salida |
+| `--txt-dir` | — | Guarda además un `.txt` por guión |
 | `--delay` | `2.5` | Segundos entre acciones, con variación aleatoria |
-| `--video-details` | `0` | Abre los primeros N videos para leer sus contadores |
-| `--headless` | desactivado | Ejecuta sin ventana (por defecto `headless=False`) |
-| `--browser-path` | — | Ruta a un Chromium concreto, si no usas el de `playwright install` |
+| `--max-scrolls` | `10` | Máximo de scrolls para reunir los videos |
+| `--headless` | desactivado | Sin ventana (por defecto `headless=False`) |
+| `--browser-path` | — | Ruta a un Chromium concreto |
 
-En un servidor sin pantalla, usa `--headless` o `xvfb-run -a python tiktok_profile_scraper.py`.
+## Detalle importante: qué son "los últimos 10"
 
-## Qué extrae
+TikTok muestra los videos **fijados (pinned)** al principio de la cuadrícula
+aunque sean antiguos. El script los aparta y toma los 10 más nuevos de entre los
+no fijados, cuyo orden en la cuadrícula sí es cronológico inverso. Después
+ordena el resultado por la fecha real de publicación (`createTime`) de cada
+video, así que el JSON sale de más reciente a más antiguo.
 
-**Del perfil:** nombre de usuario (`@handle`), nombre para mostrar, biografía,
-enlace de la bio, y los contadores de seguidores / seguidos / likes.
-
-**De cada video de la cuadrícula:** posición, ID, URL, descripción, miniatura,
-si está fijado, y reproducciones.
-
-Cada contador se guarda en dos formas: `raw` (el texto tal cual aparece en
-pantalla, p. ej. `"12,4K"`) y `value` (el entero equivalente, `12400`). El
-valor en pantalla ya viene redondeado por TikTok, así que `raw` es el dato
-realmente "visible" y `value` es una aproximación cómoda para ordenar o filtrar.
-
-### Sobre likes / comentarios / compartidos por video
-
-En la cuadrícula del perfil **TikTok solo muestra las reproducciones**. Los
-likes, comentarios y compartidos no son visibles ahí: solo aparecen al abrir la
-página de cada video. Por eso salen como `null` por defecto, y se rellenan si
-pasas `--video-details N` (que abre esos N videos, respetando el delay entre
-cada uno).
-
-## Ejemplo de salida
+## Salida
 
 ```json
 {
-  "scraped_at": "2026-08-27T03:40:56+00:00",
+  "scraped_at": "2026-08-27T03:46:55+00:00",
   "profile_url": "https://www.tiktok.com/@grupoinevita",
   "status": "ok",
-  "profile": {
-    "username": "@grupoinevita",
-    "display_name": "Grupo Inevita",
-    "bio": "…",
-    "stats": {
-      "followers": { "raw": "12,4K", "value": 12400 },
-      "following": { "raw": "32", "value": 32 },
-      "likes":     { "raw": "1.2M", "value": 1200000 }
-    }
-  },
+  "solicitados": 10,
   "videos": [
     {
-      "position": 1,
       "video_id": "7412345678901234567",
       "url": "https://www.tiktok.com/@grupoinevita/video/7412345678901234567",
-      "description": "Primer video #hola",
-      "views": { "raw": "45.2K", "value": 45200 },
-      "likes": null, "comments": null, "shares": null
+      "published_at": "2026-08-24T01:46:40+00:00",
+      "caption": "Cómo montamos la campaña #marketing",
+      "guion": "Hola, hoy os cuento cómo montamos la campaña...",
+      "guion_origen": "subtitulos_automaticos",
+      "idioma": "spa-ES",
+      "palabras": 148
     }
   ],
   "notes": []
 }
 ```
+
+### Valores de `guion_origen`
+
+| Valor | Significado |
+|---|---|
+| `subtitulos_automaticos` | Transcripción ASR generada por TikTok |
+| `subtitulos_del_creador` | Subtítulos subidos por quien publicó el video |
+| `video_sin_subtitulos` | El video no tiene ninguna pista disponible |
+| `subtitulos_vacios` | Había pista, pero sin texto utilizable |
+| `sin_datos_en_pagina` | La página no expuso los datos del video |
+| `error_descarga_subtitulos_http_NNN` | La pista existía pero no se pudo descargar |
+
+Si la pista viene marcada como traducción automática (`Source: MT`), se
+descarta en favor del idioma original — el guión real, no una traducción.
 
 ## Límites deliberados
 
@@ -98,13 +101,16 @@ sortear restricciones. Si detecta un captcha, un muro de login obligatorio, un
 rate limit (HTTP 429), un perfil inexistente o una cuenta privada, se detiene,
 lo explica y escribe un JSON con `"status": "blocked"` y el motivo.
 
-Tampoco usa parches de "stealth" ni anti-detección: se presenta como un
-Chromium de escritorio normal y acepta la respuesta que el sitio decida dar.
+Tampoco usa parches de "stealth" ni anti-detección: se presenta como un Chromium
+de escritorio normal y acepta la respuesta que el sitio decida dar.
 
 > Sí cierra el modal *opcional* de "inicia sesión" que TikTok superpone a veces
-> sobre un perfil que ya cargó. Eso no es evadir nada — el contenido ya está
-> público debajo, y cerrarlo es lo que hace cualquier visitante. Si el muro
-> fuera obligatorio, la comprobación de bloqueos detiene el script antes.
+> sobre contenido ya cargado. Eso no es evadir nada — el contenido ya está
+> público debajo. Si el muro fuera obligatorio, la comprobación de bloqueos
+> detiene el script antes.
+
+Todas las acciones van espaciadas por un delay con variación aleatoria (2,5 s
+por defecto), tanto en el scroll como entre videos. Súbelo antes que bajarlo.
 
 ### Códigos de salida
 
@@ -116,10 +122,14 @@ Chromium de escritorio normal y acepta la respuesta que el sitio decida dar.
 
 ## Notas
 
-- Los selectores dependen del `data-e2e` que usa TikTok en su HTML. Si cambian
-  su maquetación habrá que ajustarlos; como respaldo, el script también lee el
-  JSON que la propia página incrusta para hidratar su frontend.
-- El ritmo por defecto (2,5 s con variación entre acciones) es intencionadamente
-  pausado. Súbelo antes que bajarlo.
+- Los selectores dependen del `data-e2e` que usa TikTok en su HTML, y la pista
+  de subtítulos del JSON que la página incrusta para hidratar su frontend
+  (`__UNIVERSAL_DATA_FOR_REHYDRATION__`). Si TikTok cambia su maquetación habrá
+  que ajustarlos.
+- Las URLs de subtítulos son enlaces firmados que caducan; por eso se descargan
+  en el momento, desde el propio contexto del navegador.
 - Revisa los Términos de Servicio de TikTok y la normativa aplicable antes de
   usar los datos extraídos para cualquier fin.
+- Una versión anterior de este repo extraía el perfil completo (seguidores,
+  likes, lista de videos). Sigue disponible en el historial de git, en el commit
+  `9704f08`.
